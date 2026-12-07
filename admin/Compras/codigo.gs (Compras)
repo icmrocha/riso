@@ -1,33 +1,49 @@
-// LÊ A LISTA MASTER + ESTADO DAS COMPRAS EM TEMPO REAL
 function doGet() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheetInsumos = ss.getSheetByName("Lista de Insumos");
   var sheetCompras = ss.getSheetByName("Compras_Ativas");
-  
-  // 1. Lê a Lista Master de Insumos (Planilha)
+
+  // 1. Lê a Lista Master de Insumos pelo nome do cabeçalho
   var dataInsumos = sheetInsumos.getDataRange().getValues();
   var masterList = [];
-  
-  for (var i = 1; i < dataInsumos.length; i++) {
-    var ingrediente = dataInsumos[i][0];
-    var categoria = dataInsumos[i][1];
-    var preco = dataInsumos[i][2];
-        var marca = dataInsumos[i][5]; // Coluna F — Marca de Referência
-    
-    if (ingrediente && ingrediente.toString().trim() !== "") {
-      var precoFormatado = "";
-      if (typeof preco === 'number') {
-        precoFormatado = "R$ " + preco.toFixed(2).replace(".", ",");
-      } else if (preco) {
-        precoFormatado = preco.toString();
-      }
 
-      masterList.push({
-        name: ingrediente.toString().trim(),
-        category: (categoria && categoria.toString().trim() !== "") ? categoria.toString().trim() : "Outros",
-        price: precoFormatado,
-        marca: marca ? marca.toString().trim() : ""
-      });
+  if (dataInsumos.length > 1) {
+    var headers = dataInsumos[0].map(function(h) { return String(h || "").trim(); });
+
+    var idx = {
+      name:     headers.indexOf("Ingrediente"),
+      category: headers.indexOf("Categoria"),
+      price:    headers.indexOf("Preço médio"),
+      marca:    headers.indexOf("Marca de Preferência")
+    };
+
+    if (idx.price === -1) idx.price = headers.indexOf("Preco medio");
+    if (idx.marca === -1) idx.marca = headers.indexOf("Marca de Preferencia");
+
+    for (var i = 1; i < dataInsumos.length; i++) {
+      var row = dataInsumos[i];
+      var ingrediente = (idx.name >= 0) ? row[idx.name] : "";
+
+      if (ingrediente && ingrediente.toString().trim() !== "") {
+        var preco = (idx.price >= 0) ? row[idx.price] : "";
+        var marca = (idx.marca >= 0) ? row[idx.marca] : "";
+
+        var precoFormatado = "";
+        if (typeof preco === "number") {
+          precoFormatado = "R$ " + preco.toFixed(2).replace(".", ",");
+        } else if (preco) {
+          precoFormatado = preco.toString();
+        }
+
+        masterList.push({
+          name: ingrediente.toString().trim(),
+          category: (idx.category >= 0 && row[idx.category] && row[idx.category].toString().trim() !== "")
+                    ? row[idx.category].toString().trim()
+                    : "Outros",
+          price: precoFormatado,
+          marca: marca ? marca.toString().trim() : ""
+        });
+      }
     }
   }
 
@@ -41,8 +57,8 @@ function doGet() {
       var itemNome = dataCompras[j][0];
       var qtd = dataCompras[j][1];
       var done = dataCompras[j][2];
-      var isExtra = dataCompras[j][3]; // Coluna D (opcional para identificar extras)
-      
+      var isExtra = dataCompras[j][3];
+
       if (itemNome && itemNome.toString().trim() !== "") {
         var cleanName = itemNome.toString().trim();
         savedState[cleanName] = {
@@ -67,7 +83,7 @@ function doGet() {
     extraItems: extraItems,
     savedState: savedState
   };
-  
+
   return ContentService.createTextOutput(JSON.stringify(response))
     .setMimeType(ContentService.MimeType.JSON);
 }
