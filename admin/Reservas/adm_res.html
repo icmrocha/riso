@@ -164,6 +164,53 @@
       font-size: 0.95rem;
     }
 
+/* CARTÃO DE RESUMO DO DIA / FIM DE SEMANA (#47) */
+.resumo-dia-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 18px;
+  margin-bottom: 16px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+}
+.resumo-dia-card h3 {
+  margin: 0 0 10px 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.resumo-numeros {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.resumo-item {
+  display: flex;
+  flex-direction: column;
+}
+.resumo-item .label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.resumo-item .valor {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+.resumo-item.cancelou .valor { color: var(--danger); }
+.resumo-item.realizada .valor { color: var(--success); }
+.resumo-horarios {
+  font-size: 0.85rem;
+  color: var(--text);
+  line-height: 1.6;
+}
+
+
+
+
     /* CALENDÁRIO MODAL DE DATAS LIBERADAS */
     .modal-overlay {
       position: fixed;
@@ -560,6 +607,26 @@
       <button class="btn-secondary" id="btnLimparFiltro" style="display:none;" onclick="limparFiltroData()">🧹 Limpar Filtro</button>
       <button class="btn-secondary" id="btnOcultarPassadas" onclick="toggleOcultarPassadas()">👁️ Mostrar reservas passadas</button>
     </div>
+  </div>   <!-- fim do filter-card -->
+
+  <!-- RESUMO DO DIA (#47) -->
+  <div class="resumo-dia-card" id="resumoDia" style="display:none;">
+    <h3 id="resumoDiaTitulo">Resumo do dia</h3>
+    <div class="resumo-numeros">
+      <div class="resumo-item">
+        <span class="label">Pessoas previstas</span>
+        <span class="valor" id="resumoPrevistas">-</span>
+      </div>
+      <div class="resumo-item cancelou">
+        <span class="label">Cancelaram</span>
+        <span class="valor" id="resumoCanceladas">-</span>
+      </div>
+      <div class="resumo-item realizada">
+        <span class="label">Realizadas</span>
+        <span class="valor" id="resumoRealizadas">-</span>
+      </div>
+    </div>
+    <div class="resumo-horarios" id="resumoHorarios"></div>
   </div>
 
   <!-- RESUMO DE OCUPAÇÃO DOS SLOTS DE HORÁRIO -->
@@ -736,6 +803,7 @@
       inputData.value = "";
       document.getElementById("btnLimparFiltro").style.display = "none";
       document.getElementById("slotsSummary").style.display = "none";
+      document.getElementById("resumoDia").style.display = "none";
       carregarTodasReservas();
     }
 
@@ -798,6 +866,7 @@
             const hojeDataObj = parseDataPtBr(formatarDataIsoParaPtBr(hojeIso));
             lista = lista.filter(r => parseDataPtBr(r.data) >= hojeDataObj);
           }
+          atualizarResumoDia(lista, "Resumo de " + dataVal);
           renderSecoesApenasPorHorario(lista, dataVal);
         } else {
           containerReservas.innerHTML = `<div class="loading-overlay">Nenhuma reserva encontrada para esta data.</div>`;
@@ -807,6 +876,50 @@
         containerReservas.innerHTML = `<div class="loading-overlay" style="color:var(--danger);">Erro de conexão com o servidor.</div>`;
       }
     }
+
+    // Preenche o cartão de resumo do dia (#47)
+function atualizarResumoDia(lista, dataTitulo) {
+  const card = document.getElementById("resumoDia");
+  if (!card) return;
+
+  if (!lista || lista.length === 0) {
+    card.style.display = "none";
+    return;
+  }
+
+  let previstas = 0;
+  let canceladasPessoas = 0;
+  let realizadasPessoas = 0;
+  const porHorario = {};
+
+  lista.forEach(function (r) {
+    const pessoas = Number(r.pessoas) || 0;
+    const status = (r.codigo || "").toString().toUpperCase();
+
+    if (status === "CANCELADA") {
+      canceladasPessoas += pessoas;
+    } else {
+      previstas += pessoas;
+      if (status === "REALIZADA") realizadasPessoas += pessoas;
+
+      const h = r.horario || "?";
+      porHorario[h] = (porHorario[h] || 0) + pessoas;
+    }
+  });
+
+  document.getElementById("resumoDiaTitulo").textContent = dataTitulo || "Resumo";
+  document.getElementById("resumoPrevistas").textContent = previstas;
+  document.getElementById("resumoCanceladas").textContent = canceladasPessoas;
+  document.getElementById("resumoRealizadas").textContent = realizadasPessoas;
+
+  const horas = Object.keys(porHorario).sort();
+  const textoHoras = horas.map(function (h) {
+    return h + ": " + porHorario[h];
+  }).join("   ·   ");
+
+  document.getElementById("resumoHorarios").textContent = textoHoras || "Sem horários";
+  card.style.display = "block";
+}
 
     function renderSlotsSummary(disponibilidade) {
       const summaryContainer = document.getElementById("slotsSummary");
